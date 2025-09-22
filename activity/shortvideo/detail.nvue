@@ -1,0 +1,2512 @@
+<template>
+	<view class="page" v-if="isload" :style="{height:pageHeight+'px'}">
+		<!-- <view class="nav_top_view"></view> -->
+
+		<view class="dd-tab" style="flex-direction: unset;" :style="{height:gobacktopHeight+ 34 + 'px'}">
+			<view style="flex-direction: unset;" v-for="(item,index) in pagecontent" :key="index" class="item"
+				:class="st===item.type?'on':''" @tap="changetab" :data-type="item.type" :data-st="item.type">
+				{{item.text}}
+				<view class="after"></view>
+			</view>
+		</view>
+		<swiper class="swiper" :style="{height:pageHeight - 75 +'px'}" :circular="circular" :vertical="true"
+			@change="onSwiperChange" v-if="isyonghu==2" :current="_videoIndex">
+			<swiper-item v-for="item in videoList" :key="item.id">
+				<video class="video" @touchmove="moveExit" :style="{height:pageHeight - 75 +'px'}" :id="item.id" :ref="item.id"
+					:src="item.src" :controls="false" :loop="true" :show-center-play-btn="false" @tap="playpause" @play="onplay"
+					@ended="playend" @timeupdate="timeupdate" :object-fit="item.objectFit"
+					@loadedmetadata="loadVideoData($event, item)"></video>
+			</swiper-item>
+		</swiper>
+		<view v-if="!isalipay" class="goback" @tap="goback" :style="{top:gobacktopHeight+ fontSizePx + 3 +'px'}"
+			style="position:absolute!important;display: block!important;">
+			<image class="goback-img" src="/static/img/homeg.png" />
+		</view>
+
+		<view v-if="!isplayst && isyonghu==2" class="playbox" @tap.stop="playClick">
+			<image src="/static/img/shortvideo_playnum.png" class="playbox-img" />
+		</view>
+
+		<view class="logo" v-if=" isyonghu==2" @tap="gotourl"
+			:data-url="videoDataList[_videoDataIndex].bid==0?'/activity/luntan/user?user_id=' + videoDataList[_videoDataIndex].mid:'/pages/business/index?id='+videoDataList[_videoDataIndex].bid">
+			<image :src="videoDataList[_videoDataIndex].logo" class="logo-img" />
+
+		</view>
+		<view class="guanzhu"
+			v-if="videoDataList[_videoDataIndex].isfollow== 2 && isyonghu==2 && videoDataList[_videoDataIndex].bid==0"
+			@tap="followIng" :data-mid="videoDataList[_videoDataIndex].bid==0?videoDataList[_videoDataIndex].mid:0"
+			:data-follow="1">
+			<image src="/static/img/shortvideo_jia.png" class="f-img" />
+		</view>
+		<view class="guanzhu"
+			v-if="videoDataList[_videoDataIndex].isfollow== 1 && isyonghu==2 && videoDataList[_videoDataIndex].bid==0"
+			@tap="followIng" :data-mid="videoDataList[_videoDataIndex].bid==0?videoDataList[_videoDataIndex].mid:0"
+			:data-follow="2">
+			<image src="/static/img/shortvideo_follow.svg" class="f-img" />
+		</view>
+		<view></view>
+		<view class="viewnum" v-if=" isyonghu==2">
+			<image src="/static/img/shortvideo_view.png" class="viewnum-img" /><text
+				class="viewnum-txt">{{videoDataList[_videoDataIndex].view_num}}</text>
+		</view>
+		<view class="likenum" @tap="dozan" v-if=" isyonghu==2">
+			<image
+				:src="videoDataList[_videoDataIndex].iszan ? '/static/img/shortvideo_like2.png':'/static/img/shortvideo_like.png'"
+				class="likenum-img" /><text class="likenum-txt">{{videoDataList[_videoDataIndex].zan_num}}</text>
+		</view>
+
+		<view class="commentnum" @tap="commentClick" v-if="videoDataList[_videoDataIndex].comment==1 && isyonghu==2">
+			<image src="/static/img/shortvideo_comment.png" class="commentnum-img" /><text
+				class="commentnum-txt">{{videoDataList[_videoDataIndex].commentnum}}</text>
+		</view>
+		<view class="sharenum" @tap="shareClick" v-if=" isyonghu==2">
+			<image src="/static/img/shortvideo_share.png" class="sharenum-img" />
+			<text class="sharenum-txt">{{videoDataList[_videoDataIndex].share_num}}</text>
+		</view>
+		
+		<!-- 转圈 -->
+		<view class="container"  v-if=" isyonghu==2" @tap="gotourl"
+			:data-url="videoDataList[_videoDataIndex].bid==0?'/activity/luntan/user?user_id=' + videoDataList[_videoDataIndex].mid:'/pages/business/index?id='+videoDataList[_videoDataIndex].bid">
+		    <image class="rotating-image" :src="videoDataList[_videoDataIndex].logo"></image>
+		  </view>
+
+		<view class="linkurl" @tap="gotourl" :data-url="videoDataList[_videoDataIndex].linkurl"
+			v-if="videoDataList[_videoDataIndex].linkurl && isyonghu==2">
+			<text class="linkurl-txt">{{videoDataList[_videoDataIndex].linkname}}</text>
+			<image src="/static/img/shortvideo_arrowright.png" class="linkurl-img" />
+		</view>
+
+		<!-- <view class="bottomshadow" :style="menuindex > -1 ? 'bottom:110rpx':''"></view> -->
+
+		<view class="cart" :style="menuindex > -1 || bottomshare_status == 2 ? 'bottom:385rpx':''"
+			v-if="videoDataList[_videoDataIndex].pronum > 0 && isyonghu==2" @tap="proboxClick">
+			<image :src="pre_url+'/static/img/shortvideo_cart.png'" class="cart-img" /><text
+				class="cart-txt">{{videoDataList[_videoDataIndex].pronum}}</text>
+		</view>
+
+		<view class="prodialog" :style="menuindex > -1 || bottomshare_status == 2 ? 'bottom:280rpx':''"
+			v-if="!videoDataList[_videoDataIndex].linkurl && prodialogshow && videoDataList[_videoDataIndex].proid > 0 && isyonghu==2">
+			<view v-if="videoDataList[_videoDataIndex].protype == 'shop' && isyonghu==2" @tap="gotourl"
+				:data-url="'/pages/shop/product?id='+videoDataList[_videoDataIndex].proid">
+				<image src="/static/img/shortvideo_probg.png" class="prodialog-bgimg" />
+				<view class="prodialog-content">
+					<image :src="videoDataList[_videoDataIndex].propic" class="prodialog-content-img" />
+					<view class="prodialog-content-info">
+						<text class="prodialog-content-name">{{videoDataList[_videoDataIndex].proname}}</text>
+						<text class="prodialog-content-sales">{{videoDataList[_videoDataIndex].prosales}}人购买</text>
+						<!--短视频下方的商品价格隐藏<text class="prodialog-content-price">￥{{videoDataList[_videoDataIndex].prosell_price}}</text>-->
+					</view>
+				</view>
+				<image src="/static/img/close.png" class="prodialog-close" @tap.stop="prodialogClose" />
+			</view>
+			<view v-if="videoDataList[_videoDataIndex].protype == 'gift_bag' && isyonghu==2" @tap="gotourl"
+				:data-url="'/pagesA/giftbag/list?gbid=' + videoDataList[_videoDataIndex].proid+'&bid='+videoDataList[_videoDataIndex].probid">
+				<image src="/static/img/shortvideo_probg.png" class="prodialog-bgimg" />
+				<view class="prodialog-content">
+					<image :src="videoDataList[_videoDataIndex].propic" class="prodialog-content-img" />
+					<view class="prodialog-content-info">
+						<text class="prodialog-content-name">{{videoDataList[_videoDataIndex].proname}}</text>
+						<text class="prodialog-content-sales"></text>
+						<text class="prodialog-content-price">￥{{videoDataList[_videoDataIndex].prosell_price}}</text>
+					</view>
+				</view>
+				<image src="/static/img/close.png" class="prodialog-close" @tap.stop="prodialogClose" />
+			</view>
+			<view v-if="videoDataList[_videoDataIndex].protype == 'gift_bag' && isyonghu==2" @tap="gotourl"
+				:data-url="'/pagesA/giftbag/list?gbid=' + videoDataList[_videoDataIndex].proid+'&bid='+videoDataList[_videoDataIndex].probid">
+				<image src="/static/img/shortvideo_probg.png" class="prodialog-bgimg" />
+				<view class="prodialog-content">
+					<image :src="videoDataList[_videoDataIndex].propic" class="prodialog-content-img" />
+					<view class="prodialog-content-info">
+						<text class="prodialog-content-name">{{videoDataList[_videoDataIndex].proname}}</text>
+						<text class="prodialog-content-sales"></text>
+						<text class="prodialog-content-price">￥{{videoDataList[_videoDataIndex].prosell_price}}</text>
+					</view>
+				</view>
+				<image src="/static/img/close.png" class="prodialog-close" @tap.stop="prodialogClose" />
+			</view>
+		</view>
+
+		<view class="address" v-if="videoDataList[_videoDataIndex].address &&  isyonghu==2" :style="menuindex > -1 ? 'bottom:335rpx':''"
+		    @tap="openLocation" :data-latitude="videoDataList[_videoDataIndex].latitude" :data-longitude="videoDataList[_videoDataIndex].longitude"  :data-address="videoDataList[_videoDataIndex].address"
+		>
+		<image class="f1" src="/static/img/shop_addr.png"/>
+			<text class="descriptionm-txt">{{videoDataList[_videoDataIndex].address}}</text>
+		</view>
+		<view v-if=" isyonghu==2 && videoDataList[_videoDataIndex].nickname" class="yonghu"
+			:style="menuindex > -1 || bottomshare_status == 2 ? 'bottom:290rpx':''">
+			<text class="title-txt">@{{videoDataList[_videoDataIndex].nickname}}</text>
+		</view>
+		<view v-if=" isyonghu==2 && videoDataList[_videoDataIndex].name" class="title"
+			:style="menuindex > -1 || bottomshare_status == 2 ? 'bottom:300rpx':''">
+			<text class="title-txt">{{videoDataList[_videoDataIndex].name}}</text>
+		</view>
+		<view v-if=" isyonghu==2" class="description"
+			:style="menuindex > -1  || bottomshare_status == 2? 'bottom:200rpx':''"><text
+				class="description-txt">{{videoDataList[_videoDataIndex].description}}</text></view>
+				
+				<!-- 话题 -->
+		<view v-if=" isyonghu==2 && videoDataList[_videoDataIndex].cids ||  videoDataList[_videoDataIndex].follows" class="huati"
+			:style="menuindex > -1  || bottomshare_status == 2? 'bottom:150rpx':''">
+			相关搜索：
+			<view  v-for="(items, index) in videoDataList[_videoDataIndex].cidsarr" style="margin-right: 3px;" :key="index" :data-id="items.id" @tap="changehuati">{{items.name}}</view>
+			<view  v-for="(items, index) in videoDataList[_videoDataIndex].followsarr" style="margin-right: 3px;" :key="index" 
+			@tap="gotourl" :data-url="'/activity/luntan/user?user_id=' + items.id"
+			 >@{{items.nickname}}</view>
+			</view>
+
+		<view v-if="bottomshare_status == 2 && isyonghu==2" class="bottomshare">
+			<view style="width: 720rpx;margin: 0 auto;display: flex;flex-direction: unset;">
+				<view v-if="shareinfor" class="nocss bottomshare_item ">
+					<view class="nocss" style="justify-content: center;">
+						<image :src="shareinfor.headimg" class="bottomshare_headimg" style="background-color:#ccc"></image>
+					</view>
+					<view class="nocss bottomshare_title">
+						{{shareinfor.nickname}}
+					</view>
+				</view>
+				<view class="nocss bottomshare_item" @tap="shareClick">
+					<view class="nocss" style="justify-content: center;">
+						<image :src="pre_url+'/static/img/shortvideo_share.png'" class="bottomshare_headimg"
+							style="border-radius: 0;border: 0;"></image>
+					</view>
+					<view class="nocss bottomshare_title">
+						分享
+					</view>
+				</view>
+				<view v-if="videoDataList[_videoDataIndex].pronum > 0" @tap="proboxClick" class="nocss bottomshare_item">
+					<view class="nocss" style="justify-content: center;">
+						<image :src="pre_url+'/static/img/cart_64.png'" class="bottomshare_headimg"
+							style="border-radius: 0;border: 0;"></image>
+					</view>
+					<view class="nocss bottomshare_title">
+						<text v-if="videoDataList[_videoDataIndex].protype == 'shop'">立即购买</text>
+						<text v-if="videoDataList[_videoDataIndex].protype == 'gift_bag'">立即领取</text>
+					</view>
+
+				</view>
+				<view v-if="binfo && binfo.bid>0" @tap="openLocation" :data-latitude="binfo.latitude"
+					:data-longitude="binfo.longitude" :data-company="binfo.name" :data-address="binfo.address"
+					class="nocss bottomshare_item">
+					<view class="nocss" style="justify-content: center;">
+						<image :src="pre_url+'/static/img/daohang.png'" class="bottomshare_headimg"
+							style="border-radius: 0;border: 0;"></image>
+					</view>
+					<view class="nocss bottomshare_title">
+						{{binfo.name}}
+					</view>
+				</view>
+			</view>
+		</view>
+		<loading v-if="loading && isyonghu==2"></loading>
+		<dp-tabbar :opt="opt" @getmenuindex="getmenuindex"></dp-tabbar>
+		<popmsg ref="popmsg" v-if=" isyonghu==2"></popmsg>
+
+		<!-- 关注 -->
+		<view v-if=" isyonghu==1" class="swiper">
+			<view class="guanzhuhei"></view>
+			<liu-popup :style="{height:pageHeight+'px'}" radius="12px" type="bottom" ref="followPopup" :isMask="false">
+				<view class="popup-container">
+					<view class="popup-main">
+
+						<scroll-view :scroll-y="true" class="popup-list follow-user-list"
+							@scrolltolower="popupScrollTolower($event,'follow')">
+							<uni-list>
+								<block v-for="(item, index) in followUserList" :key="index">
+									<uni-list-follow :title="item.nickname" :note="item.video_num" :rightText="item.is_hu_guan"
+										:thumb="item.headimg" thumb-size="lg" clickable link
+										:to="`/activity/luntan/user?user_id=${item.follow_user_id}`"></uni-list-follow>
+								</block>
+
+
+							</uni-list>
+							<nomore v-if="follow_nomore"></nomore>
+							<nodata v-if="follow_nodata"></nodata>
+						</scroll-view>
+					</view>
+
+
+				</view>
+			</liu-popup>
+		</view>
+
+		<view class="popupshare__content" v-if="sharetypevisible" :style="menuindex > -1 ? 'bottom:110rpx':''">
+			<image src="/static/img/close.png" class="popupshare__close2" @tap.stop="handleClickMask" />
+			<view class="sharetypecontent">
+				<view class="sharetypecontent-f1" @tap="shareapp" v-if="platform == 'app'">
+					<image class="sharetypecontent-f1-img" :src="pre_url+'/static/img/sharefriends.png'" />
+					<text class="sharetypecontent-f1-t1">分享给好友</text>
+				</view>
+				<view class="sharetypecontent-f1" @tap="sharemp" v-else-if="platform == 'mp'">
+					<image class="sharetypecontent-f1-img" :src="pre_url+'/static/img/sharefriends.png'" />
+					<text class="sharetypecontent-f1-t1">分享给好友</text>
+				</view>
+				<!-- <view class="sharetypecontent-f1" @tap="sharemp" v-else-if="platform == 'h5'">
+					<image class="sharetypecontent-f1-img" :src="pre_url+'/static/img/sharefriends.png'" />
+					<text class="sharetypecontent-f1-t1">分享给好友</text>
+				</view> -->
+				<button class="sharetypecontent-f1" open-type="share" v-else-if="platform != 'h5'">
+					<image class="sharetypecontent-f1-img" :src="pre_url+'/static/img/sharefriends.png'" />
+					<text class="sharetypecontent-f1-t1">分享给好友</text>
+				</button>
+				<view class="sharetypecontent-f2" @tap="showPoster">
+					<image class="sharetypecontent-f2-img" src="/static/img/sharepic.png" />
+					<text class="sharetypecontent-f2-t1">生成分享图片</text>
+				</view>
+			</view>
+		</view>
+		<view class="posterDialog" v-if="showposter">
+			<view class="posterDialog-main">
+				<view class="posterDialog-close" @tap="posterDialogClose">
+					<image class="posterDialog-img" src="/static/img/close.png" />
+				</view>
+				<view class="posterDialog-content">
+					<image class="posterDialog-content-img" :src="posterpic" mode="widthFix" @tap="previewImage"
+						:data-url="posterpic"></image>
+				</view>
+			</view>
+		</view>
+
+		<!--评论-->
+		<view class="plbox" v-if="showcomment" :style="menuindex > -1 ? 'bottom:152rpx':'bottom:0rpx'">
+			<view class="plbox_title"><text class="plbox_title-t1">评论</text><text
+					class="plbox_title-t2">({{videoDataList[_videoDataIndex].commentnum}})</text></view>
+			<image src="/static/img/close.png" class="plbox-close" @tap.stop="commentClick" />
+			<scroll-view class="plbox_content" scroll-y="true" @scrolltolower="getmorecomment">
+				<block v-for="(item, idx) in commentlist" :key="item.id">
+					<view class="plbox_content-item">
+						<view class="plbox_content-item-f1 flex0">
+							<image :src="item.headimg" class="plbox_content-item-f1-img"></image>
+						</view>
+						<view class="plbox_content-item-f2 flex-col">
+							<text class="plbox_content-item-f2-t1">{{item.nickname}}</text>
+							<view class="plbox_content-item-f2-t2 plbox_content-plcontent">
+								<block v-for="con in item.content">
+									<text v-if="con.type=='text'" class="plbox_content-plcontent-text">{{con.content}}</text>
+									<image v-if="con.type=='image'" :src="con.content" class="plbox_content-plcontent-image"></image>
+								</block>
+							</view>
+							<block v-if="item.replylist.length>0">
+								<view class="plbox_content-relist">
+									<block v-for="(hfitem, index) in item.replylist" :key="index">
+										<view class="plbox_content-relist-item2">
+											<view class="flex-row">
+												<image :src="hfitem.headimg" class="plbox_content-relist-headimg" />
+												<text class="plbox_content-relist-nickname">{{hfitem.nickname}}</text>
+											</view>
+											<view class="plbox_content-relist-f2 plbox_content-plcontent">
+												<block v-for="con in hfitem.content">
+													<text v-if="con.type=='text'" class="plbox_content-plcontent-text">{{con.content}}</text>
+													<image v-if="con.type=='image'" :src="con.content" class="plbox_content-plcontent-image">
+													</image>
+												</block>
+											</view>
+										</view>
+									</block>
+								</view>
+							</block>
+							<view class="plbox_content-item-f2-t3">
+								<text class="plbox_content-item-f2-t3-x1">{{item.createtime}}</text>
+								<view class="plbox_content-item-f2-t3-x2"><text class="plbox_content-item-f2-phuifu" @tap="replyClick"
+										:data-id="item.id" :data-nickname="item.nickname">回复</text>
+								</view>
+								<view class="plbox_content-item-f2-pzan" @tap="pzan" :data-id="item.id" :data-index="idx">
+									<image :src="'/static/img/zan-' + (item.iszan==1?'2':'1') + '.png'"
+										class="plbox_content-item-f2-pzan-img" /><text
+										class="plbox_content-item-f2-pzan-txt">{{item.zan}}</text>
+								</view>
+							</view>
+						</view>
+					</view>
+				</block>
+				<view v-if="nomore"><text class="comment-nomore">没有更多数据了</text></view>
+				<view v-if="nodata"><text class="comment-nodata">暂无评论!</text></view>
+			</scroll-view>
+			<loading v-if="loading"></loading>
+			<view style="height:160rpx"></view>
+			<view class="plbox-replyshadow" v-if="hfid!=0" @tap.stop="replyshadowClick"></view>
+			<view class="pinglun">
+				<image @tap="toggleFaceBox" class="pinglun-faceicon" src="/static/img/face-icon.png"></image>
+				<input @confirm="sendMessage" @focus="onInputFocus" @input="messageChange" class="pinglun-input"
+					confirmHold="true" confirmType="send" cursorSpacing="20" type="text" :value="message"
+					:placeholder="messageholder" />
+				<view class="pinglun-buybtn" @tap="sendcomment"><text class="pinglun-buybtn-txt">发表</text></view>
+			</view>
+			<wxface v-if="faceshow" @selectface="selectface"></wxface>
+		</view>
+
+		<!--商品-->
+		<view class="probox" v-if="showproduct" :style="menuindex > -1 ? 'bottom:110rpx':'bottom:0rpx'">
+			<block v-if="prolist && prolist[0] && prolist[0]['type'] == 'gift_bag'">
+				<view class="probox_title">
+					<text class="probox_title-t1">礼包详情</text>
+					<text class="plbox_title-t2">({{prolist.length}})</text>
+				</view>
+			</block>
+			<block v-else>
+				<view class="probox_title">
+					<text class="probox_title-t1">全部商品</text>
+					<text class="plbox_title-t2">({{videoDataList[_videoDataIndex].pronum}})</text>
+				</view>
+			</block>
+			<image src="/static/img/close.png" class="plbox-close" @tap.stop="proboxClick" />
+			<scroll-view class="probox_content" scroll-y="true">
+				<block v-for="(item, idx) in prolist" :key="item.id">
+					<view v-if="item.type == 'shop'" class="probox_content-item" @tap="gotourl"
+						:data-url="'/pages/shop/product?id='+item.id">
+						<image :src="item.pic" class="probox_content-item-img" />
+						<view class="probox_content-item-info">
+							<text class="probox_content-item-name">{{item.name}}</text>
+							<text class="probox_content-item-sales">{{item.sales}}人购买</text>
+							<text class="probox_content-item-price">￥{{item.sell_price}}</text>
+						</view>
+						<view class="probox_content-item-btn"><text class="probox_content-item-btn-txt">立即抢购</text>
+						</view>
+					</view>
+					<view v-if="item.type == 'gift_bag'" class="probox_content-item" @tap.stop="gotourl"
+						:data-url="'/pagesA/giftbag/detail?id=' + item.id+'&gbid=' + item.gbid+'&bid='+item.bid">
+						<image :src="item.pic" class="probox_content-item-img" />
+						<view class="probox_content-item-info" style="overflow: hidden;display: block;">
+							<text class="probox_content-item-name">{{idx+1}}、 {{item.name}}</text>
+							<view class="probox_content-item-price"
+								style="flex-direction: unset;display:block;line-height: 60rpx;height: 60rpx;overflow: hidden;">
+								￥{{item.sell_price}}
+								<view class="gbdesc">详情</view>
+							</view>
+							<text class="gbshortdesc" v-if="item.shortdesc">{{item.shortdesc}}</text>
+						</view>
+					</view>
+				</block>
+				<block v-if="prolist && prolist[0] && prolist[0]['type'] == 'gift_bag'">
+					<view style="width:100%;height:110rpx;box-sizing:content-box" class="notabbarbot"></view>
+					<view class="bottombar flex-row" :class="menuindex>-1?'tabbarbot':'notabbarbot'">
+						<view style="text-align: center;line-height: 100%;width: 50%;">
+							<text v-if="prolist[0]['pirce']>0">价格：￥{{prolist[0]['pirce']}}</text>
+							<text v-else>价格：免费</text>
+						</view>
+						<view class="tobuy" :style="{margin:'0 auto'}" @tap.stop="goto"
+							:data-url="'/pagesA/giftbag/buy?gbid=' + prolist[0]['gbid'] + '&num=1&bid='+prolist[0]['bid']">
+							<text>立即领取</text>
+						</view>
+					</view>
+				</block>
+			</scroll-view>
+
+		</view>
+	</view>
+</template>
+<script>
+	var app = getApp();
+	var interval = null;
+	export default {
+		data() {
+			return {
+				opt: {},
+				loading: false,
+				isload: false,
+				menuindex: -1,
+				nomore: false,
+				nodata: false,
+				platform: app.globalData.platform,
+				pre_url: app.globalData.pre_url,
+				gobacktopHeight: 40,
+				fontSizePx: 7,
+				playst: true,
+				circular: true,
+				videoList: [{
+					id: "video0",
+					src: "",
+					img: ""
+				}, {
+					id: "video1",
+					src: "",
+					img: ""
+				}, {
+					id: "video2",
+					src: "",
+					img: ""
+				}],
+				_videoDataIndex: 0,
+				videoDataList: [],
+				prodialogshow: true,
+				sharetypevisible: false,
+				showposter: false,
+				posterpic: "",
+				showcomment: false,
+				commentlist: [],
+				pagenum: 1,
+				message: "",
+				trimMessage: "",
+				faceshow: false,
+				hfid: 0,
+				messageholder: '发表评论',
+				showproduct: false,
+				prolist: [],
+				isplay: false,
+				isplayst: true,
+				isalipay: false,
+				pageHeight: "",
+				bottomshare_status: 0, //底部分享信息
+				islooklog: false, //是否记录
+				currentTime: 0, //当前进度
+				duration: '', // 总进度
+				playJd: 0,
+				nowtime: '',
+				jindu: '', //当前视频进度
+				shareinfor: '',
+				binfo: '',
+				latitude: '',
+				longitude: '',
+				pagecontent: [],
+				isfollow: 2,
+				isyonghu: 2,
+				followUserList: [],
+				follow_nomore: false,
+				follow_user_list_page_num: 0,
+				follow_nodata: false,
+				st: 'recommend'
+			}
+		},
+		props: {
+			// st: {
+			// 	default: 0
+			// },
+			itemst: {
+				default: {}
+			},
+		},
+		onLoad: function(opt) {
+			var that = this;
+			var opt = app.getopts(opt);
+			that.opt = opt;
+
+			console.log(opt)
+		},
+
+		onReady() {
+			this.init();
+			this.getdata();
+
+			var sysinfo = uni.getSystemInfoSync();
+			this.pageHeight = sysinfo.windowHeight;
+			if (sysinfo && sysinfo.statusBarHeight) {
+				this.gobacktopHeight = sysinfo.statusBarHeight;
+			}
+			let fontSizePx = this.rpxTopx(32)
+			this.fontSizePx = (30 - fontSizePx) / 2
+
+
+			// #ifdef H5
+			this.gobacktopHeight = 20;
+			// #endif
+			if (uni.getSystemInfoSync().uniPlatform == 'mp-alipay' || uni.getSystemInfoSync().uniPlatform == 'mp-baidu') {
+				this.isalipay = true;
+			}
+		},
+		onShareAppMessage: function() {
+			return this._sharewx({
+				title: this.videoDataList[this._videoDataIndex].name,
+				pic: this.videoDataList[this._videoDataIndex].coverimg
+			});
+		},
+		onShareTimeline: function() {
+			var sharewxdata = this._sharewx({
+				title: this.videoDataList[this._videoDataIndex].name,
+				pic: this.videoDataList[this._videoDataIndex].coverimg
+			});
+			var query = (sharewxdata.path).split('?')[1] + '&seetype=circle';
+			return {
+				title: sharewxdata.title,
+				imageUrl: sharewxdata.imageUrl,
+				query: query
+			}
+		},
+		onUnload: function() {
+			clearInterval(interval);
+			if (this.islooklog) {
+				this.upjindu(); //更新进度
+			}
+		},
+		methods: {
+			init() {
+				this._videoIndex = 0;
+				this._videoContextList = [];
+				for (var i = 0; i < this.videoList.length; i++) {
+					this._videoContextList.push(uni.createVideoContext('video' + i, this));
+				}
+				this._videoDataIndex = 0;
+			},
+
+			rpxTopx(rpx) {
+				const screenWidth = uni.getSystemInfoSync().screenWidth //窗口宽度
+				let px = (screenWidth / 750) * Number.parseInt(rpx) //转换单位为px
+				return Math.floor(px)
+			},
+			loadVideoData($event, item) {
+				// 如果存在过不修改
+				// if (item?.objectFit) {
+				// 	return;
+				// }
+				// 自动计算设置视频平铺模式,
+				if ($event.detail.width < $event.detail.height) {
+					// 竖屏全覆盖平铺
+					item.objectFit = "cover";
+				} else {
+					// 横屏，居中
+					item.objectFit = "contain";
+				}
+			},
+			moveExit() {
+
+			},
+			// ====================关注=============
+			popupScrollTolower(e, type) {
+
+
+				this.getFollowUserList(true)
+
+			},
+			getFollowUserList(loadmore) {
+				if (!loadmore) {
+					this.follow_user_list_page_num = 1;
+					this.followUserList = [];
+				}
+				var that = this;
+
+				var pagenum = that.follow_user_list_page_num
+				that.loading = true;
+				that.follow_nodata = false;
+				that.follow_nomore = false;
+
+				app.get('ApiLuntan/getFollowUserList', {
+					pagenum: pagenum,
+				}, function(res) {
+					that.loading = false;
+					uni.stopPullDownRefresh();
+					var data = res.data;
+					if (pagenum == 1) {
+						that.followUserList = data;
+						if (data.length == 0) {
+							that.follow_nodata = true;
+						}
+					} else {
+						if (data.length == 0) {
+							that.follow_nomore = true;
+						} else {
+							var datalist = that.followUserList;
+							var newdata = datalist.concat(data);
+							that.followUserList = newdata;
+						}
+					}
+				});
+			},
+			// =======================================
+			getdata(e) {
+				var that = this;
+				that.nomore = false;
+				that.loading = true;
+				that.isfollow = 2;
+				app.post('ApiShortvideo/detail', {
+					id: that.opt.id,
+					cid: that.opt.cid
+				}, function(res) {
+					that.loading = false;
+					that.videoDataList = res.videoList;
+
+					that.pagecontent = res.menu;
+					if (res.binfo) {
+						that.binfo = res.binfo
+					}
+					if (that.binfo.isfollow) {
+						that.isfollow = that.binfo.isfollow;
+					}
+					if (res.bottomshare_status) {
+						that.bottomshare_status = res.bottomshare_status;
+						if (that.opt && that.opt.pid) {
+							that.getshare();
+						}
+					}
+					if (res.islooklog) {
+						that.islooklog = res.islooklog;
+						interval = setInterval(function() {
+							//更新进度
+							that.upjindu();
+						}, 7000);
+					}
+					that.isload = true;
+					// #ifndef APP-PLUS
+					that.loaded({
+						title: that.videoDataList[that._videoDataIndex].name,
+						desc: that.videoDataList[that._videoDataIndex].description,
+						pic: that.videoDataList[that._videoDataIndex].coverimg
+					});
+					// #endif
+					setTimeout(() => {
+						that.updateVideo(true);
+					}, 200)
+				});
+			},
+			// ================tab切换============================
+			changetab: function(e) {
+
+				var st = e.currentTarget.dataset.st;
+				this.st = st
+				this.$emit('changetab', st);
+				console.log(e.currentTarget)
+				//console.log(that.data[idx].id)
+				//console.log(that.tabid)
+				// that.pagecontent = []
+				// that.getdata();
+				// this.$forceUpdate()
+
+				var that = this;
+				that.nomore = false;
+				that.loading = true;
+				const type = e.currentTarget.dataset.type
+				if (type === 'hollow') {
+					uni.navigateTo({
+						url: '/activity/luntan/index'
+					})
+					return
+				}
+				if (e.currentTarget.dataset.type == 'follow') {
+					that.isyonghu = 1;
+					this.getFollowUserList()
+					return;
+				} else {
+					that.isyonghu = 2;
+				}
+				app.post('ApiShortvideo/detaillist', {
+					type: e.currentTarget.dataset.type
+				}, function(res) {
+					that.loading = false;
+					that.videoDataList = res.videoList;
+					that.pagecontent = res.menu;
+					if (res.binfo) {
+						that.binfo = res.binfo
+					}
+					if (that.binfo.isfollow) {
+						that.isfollow = that.binfo.isfollow;
+					}
+					if (res.bottomshare_status) {
+						that.bottomshare_status = res.bottomshare_status;
+						if (that.opt && that.opt.pid) {
+							that.getshare();
+						}
+					}
+
+					// that._videoIndex = 0;
+					that._videoContextList = [];
+					for (var i = 0; i < that.videoDataList.length; i++) {
+						that._videoContextList.push(uni.createVideoContext('video' + i, that));
+					}
+					that._videoDataIndex = 0;
+
+
+					if (res.islooklog) {
+						that.islooklog = res.islooklog;
+						interval = setInterval(function() {
+							//更新进度
+							that.upjindu();
+						}, 7000);
+					}
+					console.log("====videoDataList=======")
+					console.log(that.videoDataList)
+					console.log("====_videoDataIndex=======")
+					console.log(that._videoDataIndex)
+					that._videoDataIndex = 0;
+					that.isload = true;
+					// #ifndef APP-PLUS
+					that.loaded({
+						title: that.videoDataList[that._videoDataIndex].name,
+						desc: that.videoDataList[that._videoDataIndex].description,
+						pic: that.videoDataList[that._videoDataIndex].coverimg
+					});
+					// #endif
+					setTimeout(() => {
+						that.updateVideo(true);
+					}, 200)
+				});
+
+
+			},
+			// 话题
+			changehuati: function(e) {
+				var cid = e.currentTarget.dataset.id;
+			
+				var that = this;
+				that.nomore = false;
+				that.loading = true;
+			
+				that.isyonghu = 2;
+				
+				app.post('ApiShortvideo/detaillist', {
+					cids: cid
+				}, function(res) {
+					that.loading = false;
+					that.videoDataList = res.videoList;
+					that.pagecontent = res.menu;
+					if (res.binfo) {
+						that.binfo = res.binfo
+					}
+					if (that.binfo.isfollow) {
+						that.isfollow = that.binfo.isfollow;
+					}
+					if (res.bottomshare_status) {
+						that.bottomshare_status = res.bottomshare_status;
+						if (that.opt && that.opt.pid) {
+							that.getshare();
+						}
+					}
+			
+					// that._videoIndex = 0;
+					that._videoContextList = [];
+					for (var i = 0; i < that.videoDataList.length; i++) {
+						that._videoContextList.push(uni.createVideoContext('video' + i, that));
+					}
+					that._videoDataIndex = 0;
+			
+			
+					if (res.islooklog) {
+						that.islooklog = res.islooklog;
+						interval = setInterval(function() {
+							//更新进度
+							that.upjindu();
+						}, 7000);
+					}
+					that._videoDataIndex = 0;
+					that.isload = true;
+					// #ifndef APP-PLUS
+					that.loaded({
+						title: that.videoDataList[that._videoDataIndex].name,
+						desc: that.videoDataList[that._videoDataIndex].description,
+						pic: that.videoDataList[that._videoDataIndex].coverimg
+					});
+					// #endif
+					setTimeout(() => {
+						that.updateVideo(true);
+					}, 200)
+				});
+			
+			
+			},
+			onSwiperChange(e) {
+
+				let currentIndex = e.detail.current;
+				if (currentIndex === this._videoIndex) {
+					return;
+				}
+				let isNext = false;
+				if (currentIndex === 0 && this._videoIndex === this.videoList.length - 1) {
+					isNext = true;
+				} else if (currentIndex === this.videoList.length - 1 && this._videoIndex === 0) {
+					isNext = false;
+				} else if (currentIndex > this._videoIndex) {
+					isNext = true;
+				}
+
+
+				var that = this;
+				if (that.islooklog) {
+					clearInterval(interval);
+					interval = setInterval(function() {
+						//更新进度
+						that.upjindu();
+					}, 7000);
+				}
+				var oldid = this.videoDataList[this._videoDataIndex].id; //之前的视频id
+				var oldjindu = this.jindu; //之前视频进度
+				this.jindu = 0; //重置
+
+				if (isNext) {
+					this._videoDataIndex++;
+				} else {
+					this._videoDataIndex--;
+				}
+
+				if (this._videoDataIndex < 0) {
+					this._videoDataIndex = this.videoDataList.length - 1;
+				} else if (this._videoDataIndex >= this.videoDataList.length) {
+					this._videoDataIndex = 0;
+				}
+
+				this.circular = (this._videoDataIndex != 0);
+
+				if (this._videoIndex >= 0) {
+					uni.createVideoContext(`video` + this._videoIndex).pause();
+					uni.createVideoContext(`video` + this._videoIndex).seek(0);
+				}
+
+				this._videoIndex = currentIndex;
+				setTimeout(() => {
+					this.updateVideo(isNext);
+				}, 200);
+
+				this.showcomment = false;
+				this.prodialogshow = true;
+				app.post('ApiShortvideo/updateviewnum', {
+					id: this.videoDataList[this._videoDataIndex].id,
+					oldid: oldid,
+					oldjindu: oldjindu
+				}, function() {});
+			},
+			getNextIndex(isNext) {
+				let index = this._videoIndex + (isNext ? 1 : -1);
+				if (index < 0) {
+					return this.videoList.length - 1;
+				} else if (index >= this.videoList.length) {
+					return 0;
+				}
+				return index;
+			},
+			getNextDataIndex(isNext) {
+				let index = this._videoDataIndex + (isNext ? 1 : -1);
+				if (index < 0) {
+					return this.videoDataList.length - 1;
+				} else if (index >= this.videoDataList.length) {
+					return 0;
+				}
+				return index;
+			},
+			onplay: function() {
+				this.isplay = true;
+				this.isplayst = true;
+			},
+			playClick: function() {
+				uni.createVideoContext(`video` + this._videoIndex).play();
+			},
+			playpause: function() {
+				if (this.playst) {
+					uni.createVideoContext(`video` + this._videoIndex).pause();
+				} else {
+					uni.createVideoContext(`video` + this._videoIndex).play();
+				}
+				this.playst = !this.playst;
+			},
+			updateVideo(isNext) {
+				for (let s of this.videoList) {
+					if (s.src) {
+						uni.createVideoContext(s.id).pause();
+					}
+				}
+
+				this.$set(this.videoList[this._videoIndex], 'src', this.videoDataList[this._videoDataIndex].src);
+				this.$set(this.videoList[this.getNextIndex(isNext)], 'src', this.videoDataList[this.getNextDataIndex(
+					isNext)].src);
+
+				this.isplay = false;
+				this.isplayst = true;
+				setTimeout(() => {
+					uni.createVideoContext(`video` + this._videoIndex).play()
+				}, 200);
+				setTimeout(() => {
+					if (this.isplay == false) this.isplayst = false;
+				}, 400)
+				console.log("v:" + this._videoIndex + " d:" + this._videoDataIndex + "; next v:" + this.getNextIndex(
+					isNext) + " next d:" + this.getNextDataIndex(isNext));
+
+				console.log(this.videoList);
+			},
+			prodialogClose: function() {
+				this.prodialogshow = false
+			},
+			dozan: function() {
+				var that = this
+				app.post('ApiShortvideo/zan', {
+					id: this.videoDataList[this._videoDataIndex].id
+				}, function(res) {
+					that.videoDataList[that._videoDataIndex].iszan = res.iszan;
+					that.videoDataList[that._videoDataIndex].zan_num = res.zan_num;
+				});
+			},
+			proboxClick: function() {
+				var that = this;
+				this.showproduct = !this.showproduct;
+				if (this.showproduct) {
+					this.getprolist();
+				}
+			},
+			playend: function(e) {
+				console.log('playend')
+				app.post('ApiShortvideo/playEnd', {
+					id: this.videoDataList[this._videoDataIndex].id
+				}, function(res) {
+					console.log(res)
+				});
+			},
+			getprolist: function(loadmore) {
+				var that = this;
+				if (!loadmore) {
+					this.pagenum = 1;
+					this.prolist = [];
+				}
+				that.nodata = false;
+				that.nomore = false;
+				app.post('ApiShortvideo/getprolist', {
+					id: this.videoDataList[this._videoDataIndex].id,
+					pagenum: this.pagenum
+				}, function(res) {
+					var data = res.data;
+					if (that.pagenum == 1) {
+						that.prolist = data;
+						if (data.length == 0) {
+							that.nodata = true;
+						}
+					} else {
+						if (data.length == 0) {
+							that.nomore = true;
+						} else {
+							var prolist = that.prolist;
+							var newdata = prolist.concat(data);
+							that.prolist = newdata;
+						}
+					}
+				});
+			},
+			gotourl: function(e) {
+				getApp().goto(e.currentTarget.dataset.url, e.currentTarget.dataset.opentype)
+			},
+			getmoreprolist: function() {
+				this.pagenum = this.pagenum + 1;
+				if (!this.nomore && !this.nodata) {
+					this.getprolist(true);
+				}
+			},
+			commentClick: function() {
+				var that = this;
+				this.showcomment = !this.showcomment;
+				if (this.showcomment) {
+					this.getcommentlist();
+				}
+			},
+			followIng(e) {
+				const that = this
+				const follow_user_id = e.currentTarget.dataset.mid
+				const follow = e.currentTarget.dataset.follow
+				app.get('ApiLuntan/followIng', {
+					follow_user_id,
+				}, (res) => {
+					if (res.status) {
+						// that.videoDataList[that._videoDataIndex].isfollow = follow;
+
+						that.videoDataList = that.videoDataList.map(item => {
+							if (item?.mid === follow_user_id) {
+								item.isfollow = follow
+							}
+							return item
+						})
+
+					}
+				})
+			},
+
+			getcommentlist: function(loadmore) {
+				var that = this;
+				if (!loadmore) {
+					this.pagenum = 1;
+					this.commentlist = [];
+				}
+				that.nodata = false;
+				that.nomore = false;
+				app.post('ApiShortvideo/getcommentlist', {
+					id: this.videoDataList[this._videoDataIndex].id,
+					pagenum: this.pagenum
+				}, function(res) {
+					var data = res.data;
+					if (that.pagenum == 1) {
+						that.commentlist = data;
+						if (data.length == 0) {
+							that.nodata = true;
+						}
+					} else {
+						if (data.length == 0) {
+							that.nomore = true;
+						} else {
+							var commentlist = that.commentlist;
+							var newdata = commentlist.concat(data);
+							that.commentlist = newdata;
+						}
+					}
+				});
+			},
+			getmorecomment: function() {
+				this.pagenum = this.pagenum + 1;
+				if (!this.nomore && !this.nodata) {
+					this.getcommentlist(true);
+				}
+			},
+			replyClick: function(e) {
+				var id = e.currentTarget.dataset.id
+				this.message = '';
+				this.hfid = e.currentTarget.dataset.id;
+				this.messageholder = '回复 ' + e.currentTarget.dataset.nickname + '：';
+			},
+			replyshadowClick: function() {
+				this.hfid = 0;
+				this.message = '';
+				this.messageholder = '发表评论';
+			},
+			sendcomment: function() {
+				var that = this;
+				var message = this.message;
+				var hfid = this.hfid;
+				app.showLoading('提交中');
+				app.post('ApiShortvideo/subpinglun', {
+					id: this.videoDataList[this._videoDataIndex].id,
+					hfid: hfid,
+					content: message
+				}, function(res) {
+					app.showLoading(false);
+					if (res.status == 0) {
+						app.error(res.msg);
+					} else {
+						app.error(res.msg);
+						that.videoDataList[that._videoDataIndex].commentnum = res.commentnum;
+						that.getcommentlist();
+						that.message = '';
+						that.hfid = 0;
+						that.messageholder = '发表评论';
+						that.faceshow = false;
+					}
+				});
+
+			},
+			pzan: function(e) {
+				var that = this;
+				var id = e.currentTarget.dataset.id;
+				var index = e.currentTarget.dataset.index;
+				var commentlist = that.commentlist;
+				app.post("ApiShortvideo/pzan", {
+					id: id
+				}, function(res) {
+					if (res.type == 0) {
+						//取消点赞
+						var iszan = 0;
+					} else {
+						var iszan = 1;
+					}
+					commentlist[index].iszan = iszan;
+					commentlist[index].zan = res.zancount;
+					that.commentlist = commentlist;
+				});
+			},
+			shareClick: function() {
+				this.sharetypevisible = !this.sharetypevisible;
+			},
+			handleClickMask: function() {
+				this.sharetypevisible = false
+			},
+			showPoster: function() {
+				var that = this;
+				that.showposter = true;
+				that.sharetypevisible = false;
+				app.showLoading('生成海报中');
+				app.post('ApiShortvideo/getposter', {
+					id: this.videoDataList[this._videoDataIndex].id
+				}, function(data) {
+					app.showLoading(false);
+					if (data.status == 0) {
+						app.alert(data.msg);
+					} else {
+						that.posterpic = data.poster;
+					}
+				});
+			},
+			posterDialogClose: function() {
+				this.showposter = false;
+				console.log('11')
+			},
+			toggleFaceBox: function() {
+				this.faceshow = !this.faceshow
+			},
+			onInputFocus: function(e) {
+				this.faceshow = false
+			},
+			messageChange: function(e) {
+				this.message = e.detail.value;
+				this.trimMessage = e.detail.value.trim();
+			},
+			transformMsgHtml: function(msgtype, content) {
+				if (msgtype == 'miniprogrampage') {
+					var contentdata = JSON.parse(content);
+					content = '<div style="font-size:16px;font-weight:bold;height:25px;line-height:25px">' +
+						contentdata.Title + '</div><img src="' + contentdata.ThumbUrl + '" width="200"/>';
+				}
+				if (msgtype == 'image') {
+					content = '<img src="' + content + '" width="200"/>';
+				}
+				return content;
+			},
+			selectface: function(face) {
+				this.message = "" + this.message + face;
+				this.trimMessage = this.message.trim();
+			},
+			goback: function() {
+				var that = this;
+				if (that.islooklog) {
+					clearInterval(interval);
+					that.upjindu(); //更新进度
+				}
+				getApp().goback();
+			},
+			sharemp: function() {
+				app.error('点击右上角发送给好友或分享到朋友圈');
+				this.sharetypevisible = false
+			},
+			shareapp: function() {
+				var that = this;
+				var videoinfo = that.videoDataList[that._videoDataIndex]
+				uni.showActionSheet({
+					itemList: ['发送给微信好友', '分享到微信朋友圈'],
+					success: function(res) {
+						if (res.tapIndex >= 0) {
+							var scene = 'WXSceneSession';
+							if (res.tapIndex == 1) {
+								scene = 'WXSenceTimeline';
+							}
+							var sharedata = {};
+							sharedata.provider = 'weixin';
+							sharedata.type = 0;
+							sharedata.scene = scene;
+							sharedata.title = videoinfo.name;
+							sharedata.summary = videoinfo.description;
+							sharedata.href = app.globalData.pre_url + '/h5/' + app.globalData.aid +
+								'.html#/activity/shortvideo/detail?scene=id_' + videoinfo.id + '-pid_' +
+								app.globalData.mid;
+							sharedata.imageUrl = videoinfo.coverimg;
+							var sharelist = app.globalData.initdata.sharelist;
+							if (sharelist) {
+								for (var i = 0; i < sharelist.length; i++) {
+									if (sharelist[i]['indexurl'] == '/activity/shortvideo/detail') {
+										sharedata.title = sharelist[i].title;
+										sharedata.summary = sharelist[i].desc;
+										sharedata.imageUrl = sharelist[i].pic;
+										if (sharelist[i].url) {
+											var sharelink = sharelist[i].url;
+											if (sharelink.indexOf('/') === 0) {
+												sharelink = app.globalData.pre_url + '/h5/' + app
+													.globalData.aid + '.html#' + sharelink;
+											}
+											if (app.globalData.mid > 0) {
+												sharelink += (sharelink.indexOf('?') === -1 ? '?' : '&') +
+													'pid=' + app.globalData.mid;
+											}
+											sharedata.href = sharelink;
+										}
+									}
+								}
+							}
+							uni.share(sharedata);
+						}
+					}
+				});
+			},
+			timeupdate: function(e) {
+				//跳转到指定播放位置 initial-time 时间为秒
+				let that = this;
+				//播放的总时长
+				var duration = e.detail.duration;
+				if (isNaN(duration)) {
+					return
+				}
+				//实时播放进度 秒数
+				var currentTime = e.detail.currentTime;
+				//当前视频进度
+
+
+				that.currentTime = currentTime; //实时播放进度
+				var min = Math.floor(currentTime / 60)
+				var second = currentTime % 60
+				that.nowtime = (min >= 10 ? min : '0' + min) + ':' + (second >= 10 ? second : '0' + second)
+				//计算进度
+				if (that.playJd < 100) {
+					that.playJd = (that.currentTime / (duration - 1)).toFixed(2) * 100;
+					if (that.playJd > 100) that.playJd = 100
+				}
+				var jindu = that.playJd.toFixed(1);
+				var oldjindu = that.jindu;
+				that.jindu = jindu;
+				if (that.islooklog && jindu == 100 && jindu > oldjindu) {
+					//更新进度
+					that.upjindu();
+				}
+			},
+			upjindu: function() {
+				var that = this;
+				if (!that.islooklog) {
+					return
+				}
+				var id = that.videoDataList[that._videoDataIndex].id; //之前的视频id
+				var jindu = that.jindu; //之前视频进度
+				app.post('ApiShortvideo/addlook', {
+					id: id,
+					jindu: jindu
+				}, function(res) {});
+			},
+			getshare: function() {
+				var that = this;
+				app.post('ApiShortvideo/getshareinfor', {
+					id: that.opt.id,
+					pid: that.opt.pid,
+				}, function(res) {
+					if (res.status == 1) {
+						that.bottomshare_status = 2;
+						that.shareinfor = res.data.shareinfor
+					}
+				});
+			},
+			openLocation: function(e) {
+				//console.log(e)
+				var latitude = parseFloat(e.currentTarget.dataset.latitude)
+				var longitude = parseFloat(e.currentTarget.dataset.longitude)
+				var address = e.currentTarget.dataset.address
+				uni.openLocation({
+					latitude: latitude,
+					longitude: longitude,
+					name: address,
+					scale: 13
+				})
+			},
+			onprogress: function(e) {
+				var that = this;
+				if (e && e.detail && e.detail.buffered) {
+					var jindu = e.detail.buffered;
+					var oldjindu = that.jindu;
+					if (isNaN(jindu)) {
+						return
+					}
+					that.jindu = jindu;
+					if (that.islooklog && jindu == 100 && jindu > oldjindu) {
+						//更新进度
+						that.upjindu();
+					}
+				}
+			},
+			openLocation:function(e){
+				//console.log(e)
+				var latitude = parseFloat(e.currentTarget.dataset.latitude)
+				var longitude = parseFloat(e.currentTarget.dataset.longitude)
+				var address = e.currentTarget.dataset.address
+				uni.openLocation({
+				 latitude:latitude,
+				 longitude:longitude,
+				 name:address,
+				 scale: 13
+			 })		
+			},
+		}
+	}
+</script>
+
+<style>
+	/* #ifndef APP-PLUS */
+	page {
+		width: 750rpx;
+		height: 100vh;
+		overflow: hidden;
+		position: relative;
+	}
+
+	/* #endif */
+	.page {
+		position: absolute;
+		width: 750rpx;
+		top: 0;
+		left: 0;
+		/* width: 750rpx; */
+	}
+
+	.swiper {
+		position: absolute;
+		width: 750rpx;
+		top: 0;
+		left: 0;
+	}
+
+	.video {
+		position: absolute;
+		width: 750rpx;
+		top: 0;
+		left: 0;
+	}
+
+	.flex-row {
+		display: flex;
+		flex-direction: row
+	}
+
+	.goback {
+		position: absolute !important;
+		display: block !important;
+		z-index: 4;
+		top: 40px;
+		left: 15px;
+		width: 30px;
+		height: 30px;
+		display: flex;
+		flex-direction: column;
+		align-items: center
+	}
+
+	.goback-img {
+		width: 20px;
+		height: 20px
+	}
+
+	.playbox {
+		position: absolute;
+		width: 750rpx;
+		height: 100%;
+		flex: 1;
+		background: rgba(0, 0, 0, 0.5);
+		z-index: 3
+	}
+
+	.playbox-img {
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		width: 60rpx;
+		height: 60rpx;
+		margin-left: -30rpx;
+		margin-top: -30rpx
+	}
+
+	.logo {
+		position: absolute;
+		z-index: 4;
+		top: 700rpx;
+		right: 12rpx;
+		width: 90rpx;
+		height: 90rpx;
+		z-index: 4;
+		border-radius: 50%;
+		overflow: hidden;
+		border: 4rpx solid #FFFFFF;
+		background: linear-gradient(180deg, #FF2775 0%, #FF2F4B 100%);
+	}
+
+	.logo-img {
+		width: 86rpx;
+		height: 86rpx;
+		border-radius: 50%;
+	}
+
+	.guanzhu {
+		position: absolute;
+		z-index: 10;
+		top: 770rpx;
+		right: 34rpx;
+		width: 40rpx;
+		height: 40rpx;
+		z-index: 5;
+		border-radius: 50%;
+		overflow: hidden;
+		background: #FFFFFF;
+	}
+
+	.f-img {
+		width: 40rpx;
+		height: 40rpx;
+		border-radius: 50%;
+	}
+
+
+
+	.viewnum {
+		position: absolute;
+		z-index: 4;
+		top: 830rpx;
+		right: 20rpx;
+		display: flex;
+		flex-direction: column;
+		align-items: center
+	}
+
+	.viewnum-img {
+		width: 72rpx;
+		height: 72rpx
+	}
+
+	.viewnum-txt {
+		font-size: 24rpx;
+		color: #fff;
+		text-shadow: 0px 6px 12px rgba(0, 0, 0, 0.12);
+	}
+
+	.likenum {
+		position: absolute;
+		z-index: 4;
+		top: 960rpx;
+		right: 20rpx;
+		display: flex;
+		flex-direction: column;
+		align-items: center
+	}
+
+	.likenum-img {
+		width: 72rpx;
+		height: 72rpx
+	}
+
+	.likenum-txt {
+		font-size: 24rpx;
+		color: #fff;
+		text-shadow: 0px 6px 12px rgba(0, 0, 0, 0.12);
+	}
+
+	.commentnum {
+		position: absolute;
+		z-index: 4;
+		top: 1090rpx;
+		right: 22rpx;
+		display: flex;
+		flex-direction: column;
+		align-items: center
+	}
+
+	.commentnum-img {
+		width: 72rpx;
+		height: 72rpx
+	}
+
+	.commentnum-txt {
+		font-size: 24rpx;
+		color: #fff;
+		text-shadow: 0px 6px 12px rgba(0, 0, 0, 0.12);
+	}
+
+	.sharenum {
+		position: absolute;
+		z-index: 4;
+		top: 1220rpx;
+		right: 22rpx;
+		display: flex;
+		flex-direction: column;
+		align-items: center
+	}
+
+	.sharenum-img {
+		width: 72rpx;
+		height: 72rpx
+	}
+
+	.sharenum-txt {
+		font-size: 24rpx;
+		color: #fff;
+		text-shadow: 0px 6px 12px rgba(0, 0, 0, 0.12);
+	}
+
+	.linkurl {
+		position: absolute;
+		z-index: 4;
+		bottom: 356rpx;
+		left: 14rpx;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		background: rgba(100, 100, 100, 0.5);
+		padding: 10rpx 0 10rpx 20rpx;
+		border-radius: 30rpx 0 0 30rpx
+	}
+
+	.linkurl-img {
+		width: 36rpx;
+		height: 36rpx
+	}
+
+	.linkurl-txt {
+		font-size: 26rpx;
+		color: #fff;
+	}
+
+	.bottomshadow {
+		position: absolute;
+		z-index: 4;
+		bottom: 0;
+		left: 0;
+		width: 100%;
+		height: 400rpx;
+		background: linear-gradient(0deg, rgba(0, 0, 0, 0.3) 0%, rgba(0, 0, 0, 0) 100%);
+		border-radius: 10px;
+	}
+
+	.cart {
+		position: absolute;
+		z-index: 5;
+		bottom: 200rpx;
+		left: 5rpx;
+		width: 88rpx;
+		height: 88rpx;
+		display: relative
+	}
+
+	.cart-img {
+		width: 88rpx;
+		height: 88rpx
+	}
+
+	.cart-txt {
+		position: absolute;
+		z-index: 5;
+		bottom: 6rpx;
+		color: #fff;
+		width: 88rpx;
+		text-align: center;
+		font-size: 28rpx;
+		font-weight: bold
+	}
+
+	.title {
+		position: absolute;
+		z-index: 3;
+		bottom: 160rpx;
+		left: 30rpx;
+		width: 500rpx;
+		overflow: hidden;
+	}
+
+	.title-txt {
+		font-size: 36rpx;
+		color: #fff;
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 1;
+		overflow: hidden;
+	}
+
+	.address {
+		position: absolute;
+		z-index: 6;
+		bottom: 160px;
+		left: 15rpx;
+		width: 500rpx;
+		overflow: hidden;
+		flex-direction: row;
+	}
+	.address .f1{
+		top:10rpx;
+		width: 28rpx;
+		height: 28rpx;
+		margin-right: 8rpx;
+	}
+
+
+	.description {
+		position: absolute;
+		z-index: 3;
+		bottom: 60rpx;
+		left: 15rpx;
+		width: 500rpx;
+		overflow: hidden;
+	}
+
+	.description-txt {
+		font-size: 28rpx;
+		height: 88rpx;
+		line-height: 44rpx;
+		color: #fff;
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		overflow: hidden;
+	}
+	.descriptionm-txt {
+		font-size: 28rpx;
+		height: 50rpx;
+		line-height: 44rpx;
+		color: #fff;
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 1;
+		overflow: hidden;
+	}
+	.prodialog {
+		width: 480rpx;
+		height: 185rpx;
+		position: absolute;
+		bottom: 120rpx;
+		right: 190rpx;
+		z-index: 5;
+		display: flex
+	}
+
+	.prodialog-bgimg {
+		width: 480rpx;
+		height: 80rpx;
+	}
+
+	.prodialog-content {
+		width: 470rpx;
+		display: flex;
+		flex-direction: row;
+		flex: 1;
+		padding: 20rpx;
+		position: relative;
+		position: absolute;
+		/*bottom: 24rpx;*/
+		margin-top: -8rpx;
+		right: 10rpx
+	}
+
+	.prodialog-content-img {
+		width: 58rpx;
+		height: 58rpx;
+		border-radius: 10rpx;
+		flex-shrink: 0
+	}
+
+	.prodialog-content-info {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		padding-left: 20rpx
+	}
+
+	.prodialog-content-name {
+		color: #f1f1f1;
+		letter-spacing: 2rpx;
+		font-size: 20rpx;
+		height: 40rpx;
+		line-height: 40rpx;
+		/*font-weight: bold;*/
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 1;
+		overflow: hidden;
+	}
+
+	.prodialog-content-sales {
+		color: #999999;
+		font-size: 16rpx;
+		/*height: 40rpx;*/
+		line-height: 17rpx
+	}
+
+	.prodialog-content-price {
+		color: #FD4A46;
+		font-size: 18rpx;
+		font-weight: bold;
+		height: 50rpx;
+		line-height: 50rpx
+	}
+
+	.probox {
+		width: 750rpx;
+		height: 700rpx;
+		padding: 20rpx 20rpx;
+		background: #fff;
+		z-index: 6;
+		border-radius: 20rpx;
+		position: absolute
+	}
+
+	.probox-replyshadow {
+		position: absolute;
+		z-index: 7;
+		background: rgba(0, 0, 0, 0.4);
+		width: 750rpx;
+		flex: 1;
+		left: 0;
+		right: 0;
+		top: 0;
+		bottom: 0;
+	}
+
+	.probox-close {
+		position: absolute;
+		top: 10rpx;
+		right: 10rpx;
+		z-index: 7;
+		width: 50rpx;
+		height: 50rpx;
+		padding: 10rpx;
+	}
+
+	.probox_title {
+		height: 60rpx;
+		line-height: 60rpx;
+		margin-bottom: 20rpx;
+		display: flex;
+		flex-direction: row
+	}
+
+	.probox_title-t1 {
+		font-size: 28rpx;
+		color: #000;
+		font-weight: bold
+	}
+
+	.probox_title-t2 {
+		font-size: 28rpx;
+		color: #000;
+		font-weight: bold
+	}
+
+	.probox_content {
+		height: 580rpx;
+		overflow: scroll;
+		display: flex;
+	}
+
+	.probox_content-item {
+		display: flex;
+		flex-direction: row;
+		flex: 1;
+		padding: 20rpx;
+		position: relative
+	}
+
+	.probox_content-item-img {
+		width: 188rpx;
+		height: 188rpx;
+		border-radius: 10rpx;
+		flex-shrink: 0
+	}
+
+	.probox_content-item-info {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		padding-left: 20rpx
+	}
+
+	.probox_content-item-name {
+		color: #212121;
+		font-size: 26rpx;
+		height: 80rpx;
+		line-height: 40rpx;
+		/*font-weight: bold;*/
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		overflow: hidden;
+	}
+
+	.probox_content-item-sales {
+		color: #999999;
+		font-size: 24rpx;
+		height: 50rpx;
+		line-height: 50rpx
+	}
+
+	.probox_content-item-price {
+		color: #FD4A46;
+		font-size: 36rpx;
+		font-weight: bold;
+		height: 50rpx;
+		line-height: 50rpx
+	}
+
+	.probox_content-item-btn {
+		position: absolute;
+		top: 140rpx;
+		right: 20rpx;
+		background: linear-gradient(-90deg, #FD4A46 0%, rgba(253, 74, 70, 0.76) 100%);
+		border-radius: 26px;
+		width: 150rpx;
+		height: 54rpx;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center
+	}
+
+	.probox_content-item-btn-txt {
+		color: #FFFFFF;
+		font-size: 24rpx;
+		font-weight: bold;
+		text-align: center
+	}
+
+	.popupshare__content {
+		position: absolute;
+		bottom: 0;
+		left: 0;
+		right: 0;
+		z-index: 999;
+		width: 750rpx;
+		height: 280rpx;
+		padding: 20rpx 0;
+		background: #fff;
+		display: flex;
+		border-radius: 20rpx;
+	}
+
+	.popupshare__close2 {
+		position: absolute;
+		top: 10rpx;
+		right: 10rpx;
+		z-index: 1000;
+		width: 50rpx;
+		height: 50rpx;
+		padding: 10rpx;
+	}
+
+	.sharetypecontent {
+		flex: 1;
+		width: 710rpx;
+		height: 250rpx;
+		margin: 0 20rpx;
+		display: flex;
+		flex-direction: row;
+		padding: 50rpx;
+	}
+
+	.sharetypecontent-f1 {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		background: #fff;
+		font-size: 24rpx;
+		border: 0
+	}
+
+	.sharetypecontent button::after {
+		border: 0
+	}
+
+	.sharetypecontent-f1-img {
+		width: 90rpx;
+		height: 90rpx;
+		padding: 0;
+		margin: 0
+	}
+
+	.sharetypecontent-f1-t1 {
+		font-size: 24rpx;
+		color: #111111;
+		height: 60rpx;
+		line-height: 60rpx
+	}
+
+	.sharetypecontent-f2 {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		align-items: center
+	}
+
+	.sharetypecontent-f2-img {
+		width: 90rpx;
+		height: 90rpx;
+	}
+
+	.sharetypecontent-f2-t1 {
+		font-size: 24rpx;
+		color: #111111;
+		height: 60rpx;
+		line-height: 60rpx
+	}
+
+	.posterDialog {
+		position: absolute;
+		z-index: 99;
+		width: 750rpx;
+		height: 1200rpx;
+		top: 100rpx;
+		left: 0
+	}
+
+	.posterDialog-main {
+		width: 670rpx;
+		height: 1100rpx;
+		margin: 60rpx 40rpx 30rpx 40rpx;
+		background: #fff;
+		position: relative;
+		border-radius: 20rpx;
+		display: flex
+	}
+
+	.posterDialog-close {
+		position: absolute;
+		padding: 20rpx;
+		top: 0;
+		right: 0;
+		z-index: 10;
+	}
+
+	.posterDialog-img {
+		width: 40rpx;
+		height: 40rpx;
+	}
+
+	.posterDialog-content {
+		flex: 1;
+		padding: 70rpx 20rpx 30rpx 20rpx;
+		color: #333;
+		font-size: 30rpx;
+		text-align: center;
+		display: flex
+	}
+
+	.posterDialog-content-img {
+		flex: 1;
+	}
+
+	.prodialog-close {
+		width: 36rpx;
+		height: 36rpx;
+		padding: 10rpx;
+		position: absolute;
+		top: 6rpx;
+		right: 14rpx;
+		z-index: 9
+	}
+
+
+	.pinglun {
+		width: 750rpx;
+		padding: 0 20rpx;
+		margin: 0 auto;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		position: absolute;
+		bottom: 0;
+		left: 0;
+		right: 0;
+		height: 100rpx;
+		background: #fff;
+		z-index: 8;
+		border-top: 1px solid #f7f7f7
+	}
+
+	.pinglun-faceicon {
+		width: 46rpx;
+		height: 46rpx;
+		margin-left: 10rpx;
+		margin-right: 18rpx
+	}
+
+	.pinglun-input {
+		flex: 1;
+		color: #000;
+		font-size: 32rpx;
+		padding: 0;
+		line-height: 100rpx
+	}
+
+	.pinglun-buybtn {
+		margin-left: 0.08rpx;
+		background: #FD4A46;
+		height: 60rpx;
+		line-height: 60rpx;
+		padding: 0 30rpx;
+		border-radius: 6rpx
+	}
+
+	.pinglun-buybtn-txt {
+		color: #fff;
+		font-size: 28rpx;
+		height: 60rpx;
+		line-height: 60rpx;
+	}
+
+
+	.plbox {
+		width: 750rpx;
+		height: 700rpx;
+		padding: 20rpx 20rpx;
+		background: #fff;
+		z-index: 6;
+		border-radius: 20rpx;
+		position: absolute
+	}
+
+	.plbox-replyshadow {
+		position: absolute;
+		z-index: 7;
+		background: rgba(0, 0, 0, 0.4);
+		width: 750rpx;
+		flex: 1;
+		left: 0;
+		right: 0;
+		top: 0;
+		bottom: 0;
+	}
+
+	.plbox-close {
+		position: absolute;
+		top: 10rpx;
+		right: 10rpx;
+		z-index: 7;
+		width: 50rpx;
+		height: 50rpx;
+		padding: 10rpx;
+	}
+
+	.plbox_title {
+		height: 60rpx;
+		line-height: 60rpx;
+		margin-bottom: 20rpx;
+		display: flex;
+		flex-direction: row
+	}
+
+	.plbox_title-t1 {
+		font-size: 28rpx;
+		color: #000;
+		font-weight: bold
+	}
+
+	.plbox_title-t2 {
+		font-size: 28rpx;
+		color: #000;
+		font-weight: bold
+	}
+
+	.plbox_content {
+		height: 500rpx;
+		overflow: scroll;
+		display: flex;
+	}
+
+	.plbox_content-plcontent {
+		display: flex;
+		flex-direction: row;
+		vertical-align: middle;
+		color: #111
+	}
+
+	.plbox_content-plcontent-text {
+		color: #111;
+		font-size: 28rpx
+	}
+
+	.plbox_content-plcontent-image {
+		width: 44rpx;
+		height: 44rpx;
+		vertical-align: inherit;
+	}
+
+	.plbox_content-item {
+		flex: 1;
+		margin-bottom: 20rpx;
+		display: flex;
+		flex-direction: row
+	}
+
+	.plbox_content-item-f1 {
+		width: 80rpx;
+	}
+
+	.plbox_content-item-f1-img {
+		width: 60rpx;
+		height: 60rpx;
+		border-radius: 50%
+	}
+
+	.plbox_content-item-f2 {
+		flex: 1
+	}
+
+	.plbox_content-item-f2-t1 {
+		font-size: 28rpx
+	}
+
+	.plbox_content-item-f2-t2 {
+		color: #000;
+		margin: 10rpx 0;
+		line-height: 60rpx;
+	}
+
+	.plbox_content-item-f2-t3 {
+		display: flex;
+		flex-direction: row;
+		flex: 1
+	}
+
+	.plbox_content-item-f2-t3-x1 {
+		color: #999;
+		font-size: 26rpx;
+	}
+
+	.plbox_content-item-f2-t3-x2 {
+		flex: 1;
+		display: flex;
+		flex-direction: row;
+	}
+
+	.plbox_content-item-f2-pzan {
+		display: flex;
+		flex-direction: row
+	}
+
+	.plbox_content-item-f2-pzan-img {
+		width: 32rpx;
+		height: 32rpx;
+		margin-right: 10rpx
+	}
+
+	.plbox_content-item-f2-pzan-txt {
+		font-size: 28rpx;
+		color: #666
+	}
+
+	.plbox_content-item-f2-phuifu {
+		margin-left: 6px;
+		color: #507DAF;
+		font-size: 26rpx
+	}
+
+	.plbox_content-relist {
+		flex: 1;
+		background: #f5f5f5;
+		padding: 20rpx 20rpx 10rpx 20rpx;
+		margin-bottom: 20rpx
+	}
+
+	.plbox_content-relist-item2 {
+		font-size: 24rpx;
+		margin-bottom: 10rpx
+	}
+
+	.plbox_content-relist-headimg {
+		width: 30rpx;
+		height: 30rpx;
+		border-radius: 15rpx;
+		margin-right: 8rpx
+	}
+
+	.plbox_content-relist-nickname {
+		color: #333;
+		font-size: 24rpx
+	}
+
+	.plbox_content-relist-f2 {
+		margin-top: 10rpx
+	}
+
+	.comment-nodata {
+		color: #666;
+		font-size: 26rpx
+	}
+
+	.comment-nomore {
+		flex: 1;
+		color: #999;
+		height: 60rpx;
+		line-height: 60rpx;
+		font-size: 26rpx;
+		text-align: center
+	}
+
+	@supports(bottom: env(safe-area-inset-bottom)) {
+		.dp-tabbar-bot {
+			padding-bottom: 0 !important;
+		}
+
+		.dp-tabbar-bar {
+			padding-bottom: 0 !important;
+		}
+	}
+
+	.gbdesc {
+		float: right;
+		background: linear-gradient(-90deg, #FD4A46 0%, rgba(253, 74, 70, 0.76) 100%);
+		overflow: hidden;
+		border-radius: 10rpx;
+		padding: 0rpx 24rpx;
+		flex-direction: unset;
+		font-weight: 500;
+		font-size: 28rpx;
+		color: #fff;
+		position: unset;
+	}
+
+	.gbshortdesc {
+		margin-top: 14rpx;
+		color: #323232;
+		font-weight: bold;
+		font-size: 28rpx;
+		line-height: 36rpx;
+		margin-bottom: 10rpx;
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 1;
+		overflow: hidden;
+		height: 36rpx
+	}
+
+	.bottombar {
+		width: 100%;
+		position: fixed;
+		bottom: 0px;
+		left: 0px;
+		background: #fff;
+		height: 110rpx;
+		align-items: center;
+		box-sizing: content-box
+	}
+
+	.bottombar .cart {
+		width: 50%;
+		font-size: 26rpx;
+		color: #707070
+	}
+
+	.bottombar .cart .img {
+		width: 50rpx;
+		height: 50rpx
+	}
+
+	.bottombar .cart .t1 {
+		font-size: 24rpx;
+		color: #222222;
+		height: 30rpx;
+		line-height: 30rpx;
+		margin-top: 6rpx
+	}
+
+	.bottombar .tobuy {
+		width: 50%;
+		height: 90rpx;
+		border-radius: 8rpx;
+		color: #fff;
+		background: linear-gradient(-90deg, #FD4A46 0%, rgba(253, 74, 70, 0.76) 100%);
+		font-size: 28rpx;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		border-radius: 45rpx;
+		margin-right: 16rpx;
+		padding-right: 20rpx
+	}
+
+	.bottomshare {
+		width: 100%;
+		height: 150rpx;
+		position: fixed;
+		bottom: 0;
+		flex-direction: unset;
+		color: #000;
+		background-color: #fff;
+	}
+
+	.bottomshare_item {
+		width: 100%;
+		line-height: 100rpx;
+		margin-top: 15rpx;
+		text-align: center;
+		display: block;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		margin: 10rpx;
+		margin-top: 15rpx;
+		padding: 10rpx;
+		border-radius: 8rpx;
+		height: 120rpx;
+		box-shadow: 6rpx 6rpx 16rpx #ccc;
+	}
+
+	.bottomshare_headimg {
+		width: 50rpx;
+		height: 50rpx;
+		overflow: hidden;
+		border: 2rpx solid #ccc;
+		border-radius: 50%;
+	}
+
+	.bottomshare_title {
+		font-size: 24rpx;
+		line-height: 50rpx;
+		text-align: center;
+		display: block;
+		overflow: hidden;
+	}
+
+	.nocss {
+		flex-shrink: unset;
+		flex-direction: unset;
+	}
+
+	.dp-tabbar-text {
+		margin-bottom: 40rpx !important;
+	}
+
+	.dp-tabbar-bar {
+		height: 150rpx !important;
+		border-top: unset !important;
+	}
+
+	.notic {
+		margin-left: 55rpx !important;
+		margin-top: -12rpx;
+	}
+
+	.dp-tabbar-item.data-v-bf0a1df8 {
+		overflow: unset !important;
+	}
+
+
+
+	.dd-tab {
+		margin-left: 80rpx;
+		width: 110%;
+		/* top: calc(var(--window-top) + 20rpx); */
+		z-index: 11;
+		display: flex;
+		align-items: flex-end;
+		flex-wrap: nowrap;
+	}
+
+	.dd-tab .item {
+		width: 12%;
+		font-size: 32rpx;
+
+		text-align: center;
+		color: #f0f0f0;
+		/* height: 130rpx; */
+		/* line-height: 180rpx; */
+		overflow: hidden;
+		position: relative;
+		/* top: 10%; */
+	}
+
+	.dd-tab .item .after {
+		display: none;
+		position: absolute;
+		left: 50%;
+		margin-left: -16rpx;
+		bottom: 25rpx;
+		height: 3px;
+		border-radius: 1.5px;
+		width: 32rpx
+	}
+
+	.dd-tab .on {
+		color: #ffffff;
+		font-size: 33rpx;
+		font-weight: bold;
+	}
+
+	.dd-tab .on .after {
+		display: block
+	}
+
+	.dd-tab2 {
+		width: 100%;
+		height: 90rpx;
+		background: #ffffff;
+		top: var(--window-top);
+		z-index: 11;
+	}
+
+	.dd-tab2 scroll-view {
+		overflow: visible !important
+	}
+
+	.dd-tab2-content {
+		flex-grow: 0;
+		flex-shrink: 0;
+		display: flex;
+		align-items: center;
+		flex-wrap: nowrap;
+		color: #000;
+		position: relative;
+	}
+
+	.dd-tab2-content .item {
+		flex-grow: 1;
+		min-width: 140rpx;
+		flex-shrink: 0;
+		height: 90rpx;
+		line-height: 90rpx;
+		text-align: center;
+		font-size: 32rpx;
+		position: relative;
+		padding: 0 14rpx
+	}
+
+	.dd-tab2-content .item .after {
+		display: none;
+		position: absolute;
+		left: 50%;
+		margin-left: -20rpx;
+		bottom: 10rpx;
+		height: 3px;
+		border-radius: 1.5px;
+		width: 40rpx
+	}
+
+	.dd-tab2-content .on {
+		color: #323233;
+	}
+
+	.dd-tab2-content .on .after {
+		display: block
+	}
+
+	.nav_top_view {
+
+		top: 0;
+		/*微信小程序关闭短视频头部高度height: var(--status-bar-height);*/
+		background-color: #000;
+		width: 100%;
+		z-index: 999;
+	}
+
+	.guanzhuhei {
+		height: 160rpx;
+		background-color: #000;
+		position: unset !important;
+	}
+	.yonghu {
+		position: absolute;
+		z-index: 3;
+		bottom: 160rpx;
+		left: 15rpx;
+		width: 500rpx;
+		overflow: hidden;
+	}
+	.huati {
+		position: absolute;
+		z-index: 1;
+		/*left: 30rpx;*/
+		display: flex;
+		flex-wrap: wrap;
+		color: #c5c5c5;
+		flex-direction:row;
+		width:100%;
+		font-size: 24rpx;
+		letter-spacing: 2rpx;
+		background: rgb(21 19 19 / 68%);
+		padding: 10rpx;
+	}
+	
+
+	/* 转圈 */
+	 .container {
+		top: 1380rpx;
+		right: 15rpx;
+		position: absolute;
+	    display: flex;
+	    justify-content: center;
+	    align-items: center;
+		z-index: 2;
+	  }
+	 
+	  .rotating-image {
+		 width: 86rpx;
+		 height: 86rpx;
+		 border-radius: 50%;
+	    animation: rotate 5s linear infinite;
+	  }
+	 
+	  @keyframes rotate {
+	    from {
+	      transform: rotate(0deg);
+	    }
+	    to {
+	      transform: rotate(360deg);
+	    }
+	  }
+	  .nodata {
+		justify-content: center;
+		    align-items: center;  
+	  }
+</style>
